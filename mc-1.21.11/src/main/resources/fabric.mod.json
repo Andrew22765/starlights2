@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "starlight",
+  "version": "1.0.0",
+  "name": "Starlight",
+  "description": "Visual client mod: Hit Bubbles, Target ESP, Particles, ClickGUI",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.starlight.StarlightClient"] },
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.11", "fabric-api": "*" }
+}
