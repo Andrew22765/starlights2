@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'launcher/**'
+      - '.github/workflows/launcher.yml'
 
 permissions:
   contents: read
@@ -23,62 +26,60 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Check project
+      - name: Compile Java launcher and bundle Starlight mod
         shell: pwsh
         run: |
-          Get-ChildItem -Recurse -File |
-            Select-Object -ExpandProperty FullName
+          $source = "launcher/src/main/java/dev/starlight/launcher/StarlightLauncher.java"
+          $resources = "launcher/src/main/resources"
 
-          if (!(Test-Path "settings.gradle") -and
-              !(Test-Path "settings.gradle.kts") -and
-              !(Test-Path "launcher/settings.gradle") -and
-              !(Test-Path "launcher/settings.gradle.kts")) {
-            Write-Error "Gradle project not found"
+          if (!(Test-Path $source)) {
+            Write-Error "Launcher Java source not found: $source"
+            exit 1
+          }
+          if (!(Test-Path "$resources/starlight-1.0.0.jar")) {
+            Write-Error "Bundled Starlight mod JAR not found in launcher resources"
             exit 1
           }
 
-      - name: Build Java project
+          New-Item -ItemType Directory -Force -Path "launcher/build/classes" | Out-Null
+          New-Item -ItemType Directory -Force -Path "launcher/build/dist" | Out-Null
+
+          javac --release 21 -encoding UTF-8 `
+            -d "launcher/build/classes" `
+            $source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Copy-Item "$resources/*" "launcher/build/classes/" -Recurse -Force
+
+          jar --create `
+            --file "launcher/build/dist/Starlight.jar" `
+            --main-class dev.starlight.launcher.StarlightLauncher `
+            -C "launcher/build/classes" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package Windows EXE installer
         shell: pwsh
         run: |
-          if (Test-Path "build.gradle") {
-            gradle build
-          } elseif (Test-Path "build.gradle.kts") {
-            gradle build
-          } elseif (Test-Path "launcher/build.gradle") {
-            cd launcher
-            gradle build
-          } elseif (Test-Path "launcher/build.gradle.kts") {
-            cd launcher
-            gradle build
-          }
+          New-Item -ItemType Directory -Force -Path "launcher/release" | Out-Null
 
-      - name: Find launcher JAR
-        shell: pwsh
-        run: |
-          $jar = Get-ChildItem -Recurse -Filter *.jar |
-            Where-Object {
-              $_.FullName -match 'build[\\/]libs[\\/]' -and
-              $_.Name -notmatch 'sources|javadoc'
-            } |
-            Select-Object -First 1
+          jpackage `
+            --type exe `
+            --name Starlight `
+            --app-version 1.0.0 `
+            --vendor Starlight `
+            --input "launcher/build/dist" `
+            --main-jar Starlight.jar `
+            --main-class dev.starlight.launcher.StarlightLauncher `
+            --dest "launcher/release" `
+            --win-menu `
+            --win-shortcut `
+            --win-dir-chooser
 
-          if (!$jar) {
-            Write-Error "No launcher JAR found"
-            exit 1
-          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          New-Item -ItemType Directory -Force dist
-          Copy-Item $jar.FullName dist/Starlight.jar
-
-      - name: Create EXE
-        run: |
-          jpackage --type exe --name Starlight --input dist --main-jar Starlight.jar --dest release --win-console
-
-      - name: Upload EXE
+      - name: Upload EXE installer
         uses: actions/upload-artifact@v4
         with:
-          name: Starlight-Windows
-          path: release/*.exe
+          name: Starlight-Windows-Installer
+          path: launcher/release/*.exe
+          if-no-files-found: error
