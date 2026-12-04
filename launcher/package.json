@@ -1,0 +1,46 @@
+{
+  "name": "starlight-launcher",
+  "version": "1.1.0",
+  "description": "Starlight Launcher — установка Fabric, Fabric API и мода Starlight одной кнопкой",
+  "main": "main.js",
+  "author": "Starlight",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "dev.starlight.launcher",
+    "productName": "Starlight Launcher",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "mods",
+        "to": "mods"
+      }
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "Starlight-Launcher.exe"
+    }
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16"
+  }
+}
