@@ -22,22 +22,40 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
 
-      - name: Build Java Launcher
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Check project
         shell: pwsh
         run: |
-          if (Test-Path "gradlew.bat") {
-            .\gradlew.bat clean build
-          } elseif (Test-Path "launcher/gradlew.bat") {
-            cd launcher
-            .\gradlew.bat clean build
-          } else {
-            Write-Error "Gradle wrapper not found"
+          Get-ChildItem -Recurse -File |
+            Select-Object -ExpandProperty FullName
+
+          if (!(Test-Path "settings.gradle") -and
+              !(Test-Path "settings.gradle.kts") -and
+              !(Test-Path "launcher/settings.gradle") -and
+              !(Test-Path "launcher/settings.gradle.kts")) {
+            Write-Error "Gradle project not found"
             exit 1
           }
 
-      - name: Find JAR
+      - name: Build Java project
+        shell: pwsh
+        run: |
+          if (Test-Path "build.gradle") {
+            gradle build
+          } elseif (Test-Path "build.gradle.kts") {
+            gradle build
+          } elseif (Test-Path "launcher/build.gradle") {
+            cd launcher
+            gradle build
+          } elseif (Test-Path "launcher/build.gradle.kts") {
+            cd launcher
+            gradle build
+          }
+
+      - name: Find launcher JAR
         shell: pwsh
         run: |
           $jar = Get-ChildItem -Recurse -Filter *.jar |
@@ -47,27 +65,20 @@ jobs:
             } |
             Select-Object -First 1
 
-          if (-not $jar) {
-            Write-Error "Launcher JAR not found"
+          if (!$jar) {
+            Write-Error "No launcher JAR found"
             exit 1
           }
 
-          New-Item -ItemType Directory -Force -Path dist
-          Copy-Item $jar.FullName "dist/Starlight-Launcher.jar"
+          New-Item -ItemType Directory -Force dist
+          Copy-Item $jar.FullName dist/Starlight.jar
 
-      - name: Create Windows EXE
-        shell: pwsh
+      - name: Create EXE
         run: |
-          jpackage `
-            --type exe `
-            --name Starlight `
-            --input dist `
-            --main-jar Starlight-Launcher.jar `
-            --dest release `
-            --win-console
+          jpackage --type exe --name Starlight --input dist --main-jar Starlight.jar --dest release --win-console
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
-          name: Starlight-Launcher-Windows
+          name: Starlight-Windows
           path: release/*.exe
