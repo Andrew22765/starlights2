@@ -1,0 +1,54 @@
+name: launcher
+on:
+  workflow_dispatch:
+jobs:
+  mods:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dir: mc-1.21.4
+            gradle: "8.12"
+            v: "1.21.4"
+          - dir: mc-1.21.11
+            gradle: "9.2.1"
+            v: "1.21.11"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - run: gradle build --no-daemon
+        working-directory: ${{ matrix.dir }}
+      - run: cp build/libs/starlight-1.0.0.jar ../starlight-${{ matrix.v }}.jar
+        working-directory: ${{ matrix.dir }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modjar-${{ matrix.v }}
+          path: starlight-${{ matrix.v }}.jar
+  launcher:
+    needs: mods
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: modjar-*
+          path: launcher/mods
+          merge-multiple: true
+      - run: npm install
+        working-directory: launcher
+      - run: npx electron-builder --win portable --publish never
+        working-directory: launcher
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Starlight-Launcher
+          path: launcher/dist/Starlight-Launcher.exe
